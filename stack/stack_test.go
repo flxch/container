@@ -83,3 +83,39 @@ func TestPop(t *testing.T) {
         t.Errorf("pop should fail")
     }
 }
+
+func TestGrow(t *testing.T) {
+    s := stack.New[int]()
+    s.Push(1)
+
+    n := s.Cap() + 1
+    s.Grow(n)
+    if s.Cap() < s.Num() + n {
+        t.Fatalf("capacity after Grow() = %d, want at least %d", s.Cap(), s.Num() + n)
+    }
+
+    capacity := s.Cap()
+    for i := 0; i < n; i++ {
+        s.Push(i)
+    }
+    if s.Cap() != capacity {
+        t.Errorf("capacity changed from %d to %d after Grow() reserved room", capacity, s.Cap())
+    }
+}
+
+func TestShrinkToStackLength(t *testing.T) {
+    s := stack.New[int]()
+    s.Push(1)
+    s.Push(2)
+    s.Push(3)
+
+    s.Shrink(s.Len() - s.Num())
+    if s.Len() != s.Num() {
+        t.Fatalf("length after shrinking unused slots = %d, want %d", s.Len(), s.Num())
+    }
+
+    s.Push(4)
+    if v, ok := s.Pop(); !ok || v != 4 {
+        t.Errorf("pop after shrinking should return 4, got %d (ok = %t)", v, ok)
+    }
+}

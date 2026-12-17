@@ -1,5 +1,7 @@
 package stack
 
+import "slices"
+
 
 // The initial stack size when creating a stack.
 var InitialStackSize int = 16
@@ -65,7 +67,7 @@ func (s *Stack[Data]) Grow(n int) {
         panic("invalid number for growing the stack")
     }
     if cap(s.elems) - s.top < n {
-        s.elems = append(s.elems, make([]Data, n)...)
+        s.elems = slices.Grow(s.elems, n-(len(s.elems)-s.top))
     }
 }
 
@@ -75,8 +77,8 @@ func (s *Stack[Data]) Shrink(n int) {
     if n <= 0 {
         panic("invalid number for shrinking the stack")
     }
-    if d := len(s.elems) - n; d > s.top {
-        s.elems = s.elems[:d]
+    if d := len(s.elems) - n; d >= s.top {
+        s.elems = slices.Delete(s.elems, d, len(s.elems))
     }
 }
 
@@ -92,7 +94,7 @@ func (s *Stack[Data]) Push(d Data) {
 }
 
 // `Pop` removes the top element from the stack `s` and returns it, provided
-// that `s` is nonempty.  If `s` is empty, `Pop` returns as its second return
+// that `s` is nonempty.  If the stack is empty, `Pop` returns as its second return
 // argument false.
 func (s *Stack[Data]) Pop() (Data, bool) {
     if s.top == 0 {
@@ -107,7 +109,7 @@ func (s *Stack[Data]) Pop() (Data, bool) {
 
 
 // `Peek` returns the top element of the stack `s`, provided that `s` is
-// nonempty.  If `s` is empty, `Peek` returns as its second return argument
+// nonempty.  If the stack is empty, `Peek` returns as its second return argument
 // false.
 func (s *Stack[Data]) Peek() (Data, bool) {
     if s.top == 0 {
