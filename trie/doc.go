@@ -7,6 +7,7 @@
 //	func New[K comparable, V any]() *Trie[K, V]
 //	func (t *Trie[K, V]) Len() int
 //	func (t *Trie[K, V]) Reset()
+//	func (t *Trie[K, V]) Clone(clone func(V) V) *Trie[K, V]
 //	func (t *Trie[K, V]) Put(key []K, value V) (previous V, replaced bool)
 //	func (t *Trie[K, V]) Get(key []K) (value V, ok bool)
 //	func (t *Trie[K, V]) Delete(key []K) (previous V, ok bool)
@@ -14,6 +15,9 @@
 //	func (t *Trie[K, V]) LongestPrefix(key []K) (value V, length int, ok bool)
 //	func (t *Trie[K, V]) All(yield func(key []K, value V) bool)
 //	func (t *Trie[K, V]) WalkPrefix(prefix []K, yield func(key []K, value V) bool)
+//	func ToMap[K comparable, V any, M comparable](
+//	    t *Trie[K, V], encode func([]K) M,
+//	) (map[M]V, error)
 //	func (t *Trie[K, V]) String() string
 //	func (t Trie[K, V]) MarshalJSON() ([]byte, error)
 //	func (t *Trie[K, V]) UnmarshalJSON(data []byte) error
@@ -22,6 +26,14 @@
 // application-specific comparable values without a conversion or comparator.
 // The empty sequence is a valid key and prefix. Put replaces an existing
 // value, and Len counts keys rather than nodes.
+//
+// Clone should produce an independent trie structure, copying tokens by value
+// and cloning each stored value with the supplied function.
+//
+// ToMap is a package-level conversion because Go methods cannot introduce the
+// output key type M. The encoder must map distinct trie keys to distinct
+// comparable values; conversion should return an error on collisions. The
+// returned map contains the original values without cloning them.
 //
 // String should provide a concise debug representation, not a stable wire
 // format. JSON should encode the trie as an array of entries, each containing
@@ -46,9 +58,10 @@
 // them; lookups should allocate zero bytes, and inserts should allocate only
 // for newly needed nodes, edge labels, or child-storage growth.
 //
-// Start with the focused lookup, replacement, deletion, prefix, empty-key,
-// shared-prefix, iteration, and serialization behaviors above. Defer
-// specialized string APIs until benchmarks or use cases justify them.
+// Start with the focused lookup, replacement, deletion, cloning, map
+// conversion, prefix, empty-key, shared-prefix, iteration, and serialization
+// behaviors above. Defer specialized string APIs until benchmarks or use
+// cases justify them.
 //
 // The package is a design proposal; its public API and representation are not
 // implemented yet.
