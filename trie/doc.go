@@ -12,6 +12,8 @@
 //	func (t *Trie[K, V]) Delete(key []K) (previous V, ok bool)
 //	func (t *Trie[K, V]) HasPrefix(prefix []K) bool
 //	func (t *Trie[K, V]) LongestPrefix(key []K) (value V, length int, ok bool)
+//	func (t *Trie[K, V]) All(yield func(key []K, value V) bool)
+//	func (t *Trie[K, V]) WalkPrefix(prefix []K, yield func(key []K, value V) bool)
 //	func (t *Trie[K, V]) String() string
 //	func (t Trie[K, V]) MarshalJSON() ([]byte, error)
 //	func (t *Trie[K, V]) UnmarshalJSON(data []byte) error
@@ -29,6 +31,12 @@
 // decoding fails. As with other generic JSON methods, K and V must be
 // supported by encoding/json when these methods are used.
 //
+// All visits every key-value pair, and WalkPrefix visits only keys beginning
+// with the supplied prefix. Both stop when yield returns false. Since K has no
+// ordering constraint, visit order is unspecified. The key slice passed to
+// yield is borrowed for the duration of the call; callers must clone it if
+// they need to retain it and must not modify it.
+//
 // For performance, implement a path-compressed radix trie so shared key
 // prefixes do not require one heap object per token. Keep values inline in
 // terminal nodes and use compact child storage for the common low-fan-out
@@ -39,7 +47,7 @@
 // for newly needed nodes, edge labels, or child-storage growth.
 //
 // Start with the focused lookup, replacement, deletion, prefix, empty-key,
-// shared-prefix, and serialization behaviors above. Defer iteration and
+// shared-prefix, iteration, and serialization behaviors above. Defer
 // specialized string APIs until benchmarks or use cases justify them.
 //
 // The package is a design proposal; its public API and representation are not
