@@ -1,55 +1,49 @@
 package result
 
 type Result[T any] struct {
-    ok  T
-    err error
+	ok    T
+	err   error
+	isErr bool
 }
 
-
 func Ok[T any](val T) Result[T] {
-    return Result[T]{ok: val}
+	return Result[T]{ok: val}
 }
 
 func Err[T any](err error) Result[T] {
-    return Result[T]{err: err}
+	return Result[T]{err: err, isErr: true}
 }
 
-
 func (r Result[T]) IsOk() bool {
-    return r.err == nil
+	return !r.isErr
 }
 
 func (r Result[T]) IsErr() bool {
-    return r.err != nil
+	return r.isErr
 }
 
-
 func Wrap[T any](val T, err error) Result[T] {
-    return Result[T]{ok: val, err: err}
+	return Result[T]{ok: val, err: err, isErr: err != nil}
 }
 
 func Unwrap[T any](r Result[T]) (T, error) {
-    return r.ok, r.err
+	return r.ok, r.err
 }
 
 func (r Result[T]) Unwrap() (T, error) {
-    return r.ok, r.err
+	return r.ok, r.err
 }
 
-
 func (r Result[T]) Value() T {
-    if r.err != nil {
-        panic("result contains an error")
-    }
-    return r.ok
+	if r.isErr {
+		panic("result contains an error")
+	}
+	return r.ok
 }
 
 func (r Result[T]) Error() error {
-    if r.err == nil {
-        panic("result contains no error")
-    }
-    return r.err
+	if !r.isErr {
+		panic("result contains no error")
+	}
+	return r.err
 }
-
-
-
