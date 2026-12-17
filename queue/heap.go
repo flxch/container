@@ -15,9 +15,13 @@ type heapEntry[E any] struct {
 	seq uint64
 }
 
-// NewHeap returns an empty priority queue. less must be a strict weak order:
-// less(a, b) reports whether a must be popped before b.
+// NewHeap returns an empty priority queue. less must be a non-nil strict weak
+// order: less(a, b) reports whether a must be popped before b. NewHeap panics
+// if less is nil.
 func NewHeap[E any](less func(a, b E) bool) *Heap[E] {
+	if less == nil {
+		panic("queue.NewHeap: less function must not be nil")
+	}
 	return &Heap[E]{less: less}
 }
 
