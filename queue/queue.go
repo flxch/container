@@ -1,6 +1,5 @@
-// Package queue provides small generic queues. The package does not depend on
-// the code that uses it; the ordering of a priority queue is supplied by the
-// caller as a less function.
+// Package queue provides a FIFO queue and a priority queue. The ordering of a
+// priority queue is supplied by the caller as a non-nil less function.
 //
 // None of the queues is safe for concurrent use. Callers that share a queue
 // between goroutines must synchronize access themselves.
