@@ -10,9 +10,72 @@ welcome.
 
 ## Benchmarks
 
-Run the benchmarks with `run_benchmarks.sh`.  It measures the
-dictionary operations of the container packages.  Some packages have
-further benchmarks.
+Run all benchmarks with `run_benchmarks.sh`. It runs packages sequentially with
+`go test -p 1 ./...`, saves raw output and machine/toolchain metadata in an
+ignored `benchmark-results/<label>-<timestamp>/` directory, and supports
+repeated samples:
+
+```sh
+COUNT=10 BENCHTIME=2s CPU=1 BENCH_SEED=1 ./run_benchmarks.sh workstation
+```
+
+Use the same Go version, settings, and benchmark corpus on each computer. Copy
+the resulting run directories between machines, install `benchstat`, then
+compare them:
+
+```sh
+go install golang.org/x/perf/cmd/benchstat@latest
+./compare_benchmarks.sh benchmark-results/baseline-run benchmark-results/new-run
+```
+
+`COUNT`, `BENCHTIME`, `CPU`, `BENCH`, `BENCH_SEED`, and `RESULTS_DIR` can be
+set to change the run configuration. Benchmark fixtures that use
+`internal/benchdata` are reproducible for a given seed; the seed and module
+dependency files are saved with each run. See `./run_benchmarks.sh --help` for
+details. The comparison script prints the run metadata alongside `benchstat`
+output; results from different Go versions, architectures, or benchmark
+settings should be treated as separate experiments.
+
+### Current limitations and follow-up
+
+The runner makes execution and result collection repeatable; it does not make
+every existing benchmark an apples-to-apples comparison yet.
+
+- **Workload parity is partial.** `BENCH_SEED` controls fixtures built with
+  `internal/benchdata`, but some benchmark bodies still use different setup,
+  query, and cleanup patterns. Several mutation benchmarks stop and restart
+  the timer around each operation, while others measure a growing structure
+  or a full push/drain cycle. Library-internal randomization is not controlled
+  by `BENCH_SEED`.
+- **Direct alternatives are limited.** The current head-to-head coverage is
+  concentrated on ordered trees and skip lists. Most set, multiset, queue,
+  stack, trie, and splay-tree benchmarks do not compare implementations, so
+  their results do not establish comparative performance.
+- **Workload dimensions are narrow.** Most structures use integer elements
+  and sizes around 100, 1,000, and 10,000. There is limited coverage of hit
+  versus miss ratios, key/value payload sizes, sorted versus adversarial
+  insertion order, and sustained mixed workloads.
+- **Machine metadata is descriptive, not normalization.** Runs record the
+  toolchain, architecture, CPU model, and settings, but cannot account for
+  thermal state, CPU frequency policy, background load, or other host
+  differences. Prefer same-machine before/after comparisons; treat
+  cross-machine results as separate measurements, not normalized scores.
+- **Comparison analysis is external.** `compare_benchmarks.sh` requires
+  `benchstat` to be installed separately. The runner archives raw output and
+  metadata, but does not yet publish a consolidated report or performance
+  trend.
+
+Next improvements are to standardize fixtures and timed-operation boundaries
+for each data-structure family, add equivalent external and standard-library
+baselines where available, broaden payload and workload coverage, and retain
+generated `benchstat` reports with the raw runs. The tables below are historical
+results only; use the runner for new measurements.
+
+The output below is a **historical snapshot** from Go 1.26.1 on 2026-04-18,
+not the result of the current all-package runner. It is retained for context;
+new comparisons should use the scripts above. The existing benchmark bodies
+still use different fixture-generation and workload patterns in some areas,
+so their results are not yet a fully controlled cross-package comparison.
 
 * Go version: go version go1.26.1 linux/amd64
 * Date: 2026-04-18
@@ -168,10 +231,10 @@ BenchmarkSet_Clone/10000       	   13689	     89506 ns/op	  295600 B/op	      34
 
 ## TODOs
 
-1. Implement packages for tries, heaps, ...
+1. Add additional data structures not currently provided, such as a deque or
+   ordered map.
 2. Improve documentation.
-3. More thorough testing and benchmarking (also compare with other
-   packages with similar container implementations).
+3. Expand testing and benchmarking; see [Current limitations and follow-up](#current-limitations-and-follow-up).
 
 
 

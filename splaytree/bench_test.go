@@ -3,9 +3,9 @@ package splaytree_test
 import (
 	"cmp"
 	"fmt"
-	"math/rand"
 	"testing"
 
+	"github.com/flxch/container/internal/benchdata"
 	"github.com/flxch/container/splaytree"
 )
 
@@ -17,8 +17,7 @@ var benchmarkFound bool
 
 func benchmarkRandomTree(size int) *splaytree.Tree[int] {
 	tree := splaytree.New(cmp.Less[int])
-	random := rand.New(rand.NewSource(int64(size)))
-	for _, value := range random.Perm(size) {
+	for _, value := range benchdata.Permutation(size, "ordered.keys") {
 		tree.Add(value)
 	}
 	return tree
@@ -46,8 +45,7 @@ func BenchmarkTree_Lookup(b *testing.B) {
 	for _, size := range benchmarkSizes {
 		b.Run(fmt.Sprintf("%d", size), func(b *testing.B) {
 			benchmarkTree = benchmarkRandomTree(size)
-			random := rand.New(rand.NewSource(int64(size)))
-			values := random.Perm(size)
+			values := benchdata.Permutation(size, "ordered.lookup-values")
 			b.ReportAllocs()
 			b.ResetTimer()
 
