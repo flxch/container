@@ -11,9 +11,10 @@ welcome.
 ## Benchmarks
 
 Run all benchmarks with `run_benchmarks.sh`. It runs packages sequentially with
-`go test -p 1 ./...`, saves raw output and machine/toolchain metadata in an
-ignored `benchmark-results/<label>-<timestamp>/` directory, and supports
-repeated samples:
+`go test -p 1 ./...`, including cross-library comparisons under
+`internal/benchmarks/<type>/`, and saves raw output and machine/toolchain
+metadata in an ignored `benchmark-results/<label>-<timestamp>/` directory.
+Repeated samples are supported:
 
 ```sh
 COUNT=10 BENCHTIME=2s CPU=1 BENCH_SEED=1 ./run_benchmarks.sh workstation
@@ -28,8 +29,13 @@ go install golang.org/x/perf/cmd/benchstat@latest
 ./compare_benchmarks.sh benchmark-results/baseline-run benchmark-results/new-run
 ```
 
-`COUNT`, `BENCHTIME`, `CPU`, `BENCH`, `BENCH_SEED`, and `RESULTS_DIR` can be
-set to change the run configuration. Benchmark fixtures that use
+`COUNT`, `BENCHTIME`, `CPU`, `BENCH`, `PACKAGES`, `BENCH_SEED`, and
+`RESULTS_DIR` can be set to change the run configuration. For example, run
+only the external skip-list comparisons with
+`PACKAGES=./internal/benchmarks/skiplist ./run_benchmarks.sh`; use `BENCH` to
+select benchmark names within those packages. Trie comparisons can be run with
+`PACKAGES=./internal/benchmarks/trie BENCH=BenchmarkTrieComparison_Get ./run_benchmarks.sh`.
+Benchmark fixtures that use
 `internal/benchdata` are reproducible for a given seed; the seed and module
 dependency files are saved with each run. See `./run_benchmarks.sh --help` for
 details. The comparison script prints the run metadata alongside `benchstat`
@@ -47,10 +53,15 @@ every existing benchmark an apples-to-apples comparison yet.
   the timer around each operation, while others measure a growing structure
   or a full push/drain cycle. Library-internal randomization is not controlled
   by `BENCH_SEED`.
-- **Direct alternatives are limited.** The current head-to-head coverage is
-  concentrated on ordered trees and skip lists. Most set, multiset, queue,
-  stack, trie, and splay-tree benchmarks do not compare implementations, so
-  their results do not establish comparative performance.
+- **Direct alternatives are limited.** The current head-to-head coverage
+  includes ordered trees, skip lists, and tries. Set, multiset, queue, stack,
+  and splay-tree benchmarks still do not compare implementations.
+- **Trie APIs and mutation models differ.** Trie comparisons use a shared
+  ASCII key corpus, but some alternatives accept strings/runes while the local
+  trie accepts byte tokens. HashiCorp's immutable radix benchmarks measure
+  creation of each updated tree; other implementations mutate in place. Treat
+  those differences as part of the measured API and implementation rather
+  than as identical workloads.
 - **Workload dimensions are narrow.** Most structures use integer elements
   and sizes around 100, 1,000, and 10,000. There is limited coverage of hit
   versus miss ratios, key/value payload sizes, sorted versus adversarial

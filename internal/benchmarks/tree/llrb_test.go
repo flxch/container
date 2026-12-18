@@ -1,83 +1,95 @@
-package container_test
+package treebench
 
 import (
 	"fmt"
 	"github.com/flxch/container/internal/benchdata"
-	"github.com/mikenye/gotrees/rbtree"
+	"github.com/petar/GoLLRB/llrb"
 	"testing"
 )
 
-// Benchmarks for some functions of the rbtree package for comparing them with the
+var sizes = []int{100, 1000, 10000}
+
+// Benchmarks for some functions of the llrb package for comparing them with the
 // corresponding functions of the tree package.
 
+// Elements of the llrb trees.
+type llrbElem struct {
+	key int
+}
+
+// Comparison operator for the elements by implementing the interface llrb.Item.
+func (e llrbElem) Less(item llrb.Item) bool {
+	f, ok := item.(llrbElem)
+	if !ok {
+		panic("no tree element")
+	}
+	return e.key < f.key
+}
+
 // Random tree with n elements.
-func rbtreeRandom(n int) *rbtree.Tree[int, struct{}] {
-	t := rbtree.New[int, struct{}](func(a, b int) bool { return a < b })
+func llrbRandom(n int) *llrb.LLRB {
+	t := llrb.New()
 	for _, value := range benchdata.Permutation(n, "ordered.keys") {
-		t.Insert(value, struct{}{})
+		t.InsertNoReplace(llrbElem{value})
 	}
 	return t
 }
 
-var rbtreeTree *rbtree.Tree[int, struct{}]
-var rbtreeBenchmarkFound bool
+var llrbTree *llrb.LLRB
+var llrbBenchmarkItem llrb.Item
 
-func BenchmarkRbtree_Lookup(b *testing.B) {
+func BenchmarkLlrb_Lookup(b *testing.B) {
 	for _, size := range sizes {
 		b.Run(fmt.Sprintf("%d", size), func(b *testing.B) {
-			rbtreeTree = rbtreeRandom(size)
+			llrbTree = llrbRandom(size)
 			values := benchdata.Permutation(size, "ordered.lookup-values")
 			b.ReportAllocs()
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {
-				_, rbtreeBenchmarkFound = rbtreeTree.Search(values[i%size])
+				llrbBenchmarkItem = llrbTree.Get(llrbElem{values[i%size]})
 			}
-			if !rbtreeBenchmarkFound {
+			if item, ok := llrbBenchmarkItem.(llrbElem); !ok || item.key != values[(b.N-1)%size] {
 				b.Fatal("lookup failed for an existing key")
 			}
 		})
 	}
 }
 
-func BenchmarkRbtree_Add(b *testing.B) {
+func BenchmarkLlrb_Add(b *testing.B) {
 	for _, size := range sizes {
 		b.Run(fmt.Sprintf("%d", size), func(b *testing.B) {
 			b.StopTimer()
 			b.ReportAllocs()
 			// Generate a random tree containing `size` values.
-			rbtreeTree = rbtreeRandom(size)
+			llrbTree = llrbRandom(size)
 			rng := benchdata.NewRand("ordered.add", size)
 			for i := 0; i < b.N; i++ {
 				var value int
 				// Find a value that is not in the tree.
 				for {
 					value = rng.Int()
-					if _, ok := rbtreeTree.Search(value); !ok {
+					if !llrbTree.Has(llrbElem{value}) {
 						break
 					}
 				}
 				b.StartTimer()
-				rbtreeTree.Insert(value, struct{}{})
+				llrbTree.InsertNoReplace(llrbElem{value})
 				b.StopTimer()
 				// Remove the value again, since we want to benchmark the
 				// insertion of a value into a tree of a fixed size.
-				node, ok := rbtreeTree.Search(value)
-				if !ok || node == nil {
-					panic("wrong tree element")
-				}
-				rbtreeTree.Delete(node)
+				llrbTree.Delete(llrbElem{value})
 			}
 		})
 	}
 }
 
-func BenchmarkRbtree_Remove(b *testing.B) {
+func BenchmarkLlrb_Remove(b *testing.B) {
 	for _, size := range sizes {
 		b.Run(fmt.Sprintf("%d", size), func(b *testing.B) {
 			b.StopTimer()
 			b.ReportAllocs()
 			// Generate a random tree containing `size` values.
-			rbtreeTree = rbtreeRandom(size)
+			llrbTree = llrbRandom(size)
 			rng := benchdata.NewRand("ordered.remove", size)
 			for i := 0; i < b.N; i++ {
 				// Insert the value first, since we want to benchmark the
@@ -85,17 +97,13 @@ func BenchmarkRbtree_Remove(b *testing.B) {
 				var value int
 				for {
 					value = rng.Int()
-					if _, ok := rbtreeTree.Search(value); !ok {
-						rbtreeTree.Insert(value, struct{}{})
+					if !llrbTree.Has(llrbElem{value}) {
+						llrbTree.InsertNoReplace(llrbElem{value})
 						break
 					}
 				}
 				b.StartTimer()
-				if node, ok := rbtreeTree.Search(value); ok && node != nil {
-					rbtreeTree.Delete(node)
-				} else {
-					panic("wrong tree element")
-				}
+				llrbTree.Delete(llrbElem{value})
 				b.StopTimer()
 			}
 		})

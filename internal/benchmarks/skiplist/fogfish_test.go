@@ -1,45 +1,35 @@
-package container_test
+package skiplistbench
 
 import (
 	"fmt"
-	"github.com/MauriceGit/skiplist"
 	"github.com/flxch/container/internal/benchdata"
+	"github.com/fogfish/skiplist"
 	"testing"
 )
 
-type mauriceElement int
+var sizes = []int{100, 1000, 10000}
 
-func (e mauriceElement) ExtractKey() float64 {
-	return float64(e)
-}
-
-func (e mauriceElement) String() string {
-	return fmt.Sprintf("%03d", e)
-}
-
-func mauriceRandom(n int) skiplist.SkipList {
-	sl := skiplist.New()
+func fogfishRandom(n int) *skiplist.Set[int] {
+	sl := skiplist.NewSet[int]()
 	rng := benchdata.NewRand("skiplist.keys", n)
-	i := 0
-	for i < n {
-		e := mauriceElement(rng.Int())
-		if _, ok := sl.Find(e); !ok {
-			sl.Insert(e)
-			i++
+	for sl.Length() < n {
+		e := rng.Int()
+		if ok, _ := sl.Has(e); !ok {
+			sl.Add(e)
 		}
 	}
 	return sl
 }
 
-var mauriceSkiplist skiplist.SkipList
+var fogfishSkiplist *skiplist.Set[int]
 
-func BenchmarkMauriceSkiplist_Lookup(b *testing.B) {
+func BenchmarkFogfishSkiplist_Lookup(b *testing.B) {
 	for _, size := range sizes {
 		b.Run(fmt.Sprintf("%d", size), func(b *testing.B) {
 			b.StopTimer()
 			b.ReportAllocs()
 			// Generate a random skip list containing `size` values.
-			mauriceSkiplist = mauriceRandom(size)
+			fogfishSkiplist = fogfishRandom(size)
 			rng := benchdata.NewRand("skiplist.lookup", size)
 			for i := 0; i < b.N; i++ {
 				// Insert the value first, since we want to benchmark the lookup
@@ -47,67 +37,67 @@ func BenchmarkMauriceSkiplist_Lookup(b *testing.B) {
 				var value int
 				for {
 					value = rng.Int()
-					if _, ok := mauriceSkiplist.Find(mauriceElement(value)); !ok {
-						mauriceSkiplist.Insert(mauriceElement(value))
+					if ok, _ := fogfishSkiplist.Has(value); !ok {
+						fogfishSkiplist.Add(value)
 						break
 					}
 				}
 				b.StartTimer()
-				_, ok := mauriceSkiplist.Find(mauriceElement(value))
+				ok, _ := fogfishSkiplist.Has(value)
 				b.StopTimer()
 				if !ok {
 					panic("wrong skip list element")
 				}
 				// Remove the value again, since we want to benchmark the lookup
 				// of a value for a skip list of a fixed size.
-				mauriceSkiplist.Delete(mauriceElement(value))
+				fogfishSkiplist.Cut(value)
 			}
 		})
 	}
 }
 
-func BenchmarkMauriceSkiplist_Add(b *testing.B) {
+func BenchmarkFogfishSkiplist_Add(b *testing.B) {
 	for _, size := range sizes {
 		b.Run(fmt.Sprintf("%d", size), func(b *testing.B) {
 			b.StopTimer()
 			b.ReportAllocs()
-			mauriceSkiplist = mauriceRandom(size)
+			fogfishSkiplist = fogfishRandom(size)
 			rng := benchdata.NewRand("skiplist.add", size)
 			for i := 0; i < b.N; i++ {
 				var value int
 				for {
 					value = rng.Int()
-					if _, ok := mauriceSkiplist.Find(mauriceElement(value)); !ok {
+					if ok, _ := fogfishSkiplist.Has(value); !ok {
 						break
 					}
 				}
 				b.StartTimer()
-				mauriceSkiplist.Insert(mauriceElement(value))
+				fogfishSkiplist.Add(value)
 				b.StopTimer()
-				mauriceSkiplist.Delete(mauriceElement(value))
+				fogfishSkiplist.Cut(value)
 			}
 		})
 	}
 }
 
-func BenchmarkMauriceSkiplist_Remove(b *testing.B) {
+func BenchmarkFogfishSkiplist_Remove(b *testing.B) {
 	for _, size := range sizes {
 		b.Run(fmt.Sprintf("%d", size), func(b *testing.B) {
 			b.StopTimer()
 			b.ReportAllocs()
-			mauriceSkiplist = mauriceRandom(size)
+			fogfishSkiplist = fogfishRandom(size)
 			rng := benchdata.NewRand("skiplist.remove", size)
 			for i := 0; i < b.N; i++ {
 				var value int
 				for {
 					value = rng.Int()
-					if _, ok := mauriceSkiplist.Find(mauriceElement(value)); !ok {
-						mauriceSkiplist.Insert(mauriceElement(value))
+					if ok, _ := fogfishSkiplist.Has(value); !ok {
+						fogfishSkiplist.Add(value)
 						break
 					}
 				}
 				b.StartTimer()
-				mauriceSkiplist.Delete(mauriceElement(value))
+				fogfishSkiplist.Cut(value)
 				b.StopTimer()
 			}
 		})
