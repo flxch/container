@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 )
 
 // MarshalJSON encodes t as an array of key-value entries. Entry order is
@@ -98,4 +100,24 @@ func unmarshalKey[K comparable](data []byte) ([]K, error) {
 		}
 	}
 	return key, nil
+}
+
+// String returns a concise, unordered debug representation of t.
+func (t *Trie[K, V]) String() string {
+	if t == nil {
+		return "<nil>"
+	}
+	var builder strings.Builder
+	builder.WriteByte('{')
+	first := true
+	t.All(func(key []K, value V) bool {
+		if !first {
+			builder.WriteString(", ")
+		}
+		first = false
+		fmt.Fprintf(&builder, "%v: %v", key, value)
+		return true
+	})
+	builder.WriteByte('}')
+	return builder.String()
 }

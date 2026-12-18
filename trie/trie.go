@@ -2,8 +2,6 @@ package trie
 
 import (
 	"errors"
-	"fmt"
-	"strings"
 )
 
 // mapChildThreshold is the fan-out at which compact child storage promotes to
@@ -323,81 +321,6 @@ func (t *Trie[K, V]) LongestPrefix(key []K) (value V, length int, ok bool) {
 	return value, length, ok
 }
 
-// All calls yield for each key-value pair in t. Iteration order is
-// unspecified. Iteration stops when yield returns false. The key slice is
-// borrowed and valid only until yield returns. All panics if yield is nil.
-func (t *Trie[K, V]) All(yield func(key []K, value V) bool) {
-	if yield == nil {
-		panic("trie: nil iteration callback")
-	}
-	if t == nil {
-		return
-	}
-	walk(&t.root, nil, yield)
-}
-
-// WalkPrefix calls yield for each key-value pair whose key begins with
-// prefix. Iteration order is unspecified and stops when yield returns false.
-// The key slice is borrowed and valid only until yield returns. WalkPrefix
-// panics if yield is nil.
-func (t *Trie[K, V]) WalkPrefix(prefix []K, yield func(key []K, value V) bool) {
-	if yield == nil {
-		panic("trie: nil iteration callback")
-	}
-	if t == nil {
-		return
-	}
-	n := &t.root
-	var path []K
-	remaining := prefix
-	for len(remaining) > 0 {
-		child := n.child(remaining[0])
-		if child == nil {
-			return
-		}
-		common := commonPrefix(child.label, remaining)
-		if common < len(remaining) && common < len(child.label) {
-			return
-		}
-		path = append(path, child.label...)
-		n = child
-		if common == len(remaining) {
-			break
-		}
-		remaining = remaining[common:]
-	}
-	walk(n, path, yield)
-}
-
-// walk yields terminal nodes depth-first, reusing path storage between visits.
-func walk[K comparable, V any](n *node[K, V], path []K, yield func([]K, V) bool) bool {
-	if n.terminal && !yield(path, n.value) {
-		return false
-	}
-	if n.children != nil {
-		for _, child := range n.children {
-			next := append(path, child.label...)
-			if !walk(child, next, yield) {
-				return false
-			}
-		}
-		return true
-	}
-	if n.first != nil {
-		next := append(path, n.first.label...)
-		if !walk(n.first, next, yield) {
-			return false
-		}
-	}
-	for _, child := range n.more {
-		next := append(path, child.label...)
-		if !walk(child, next, yield) {
-			return false
-		}
-	}
-	return true
-}
-
 // ToMap converts t to a map using encode to produce a comparable map key for
 // each trie key. It returns an error if two trie keys encode to the same map
 // key. The values are copied without cloning. ToMap panics if encode is nil.
@@ -417,26 +340,6 @@ func ToMap[K comparable, V any, M comparable](t *Trie[K, V], encode func([]K) M)
 		return true
 	})
 	return result, collision
-}
-
-// String returns a concise, unordered debug representation of t.
-func (t *Trie[K, V]) String() string {
-	if t == nil {
-		return "<nil>"
-	}
-	var builder strings.Builder
-	builder.WriteByte('{')
-	first := true
-	t.All(func(key []K, value V) bool {
-		if !first {
-			builder.WriteString(", ")
-		}
-		first = false
-		fmt.Fprintf(&builder, "%v: %v", key, value)
-		return true
-	})
-	builder.WriteByte('}')
-	return builder.String()
 }
 
 // commonPrefix returns the number of leading tokens shared by a and b.
