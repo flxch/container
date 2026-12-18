@@ -10,8 +10,8 @@ import (
 // unspecified.
 func (t Trie[K, V]) MarshalJSON() ([]byte, error) {
 	type entry struct {
-		Key   json.RawMessage `json:"key"`
-		Value V               `json:"value"`
+		Key   json.RawMessage `json:"key"`   // Encoded token sequence.
+		Value V               `json:"value"` // Stored value.
 	}
 	entries := make([]entry, 0, t.Len())
 	var marshalErr error
@@ -42,8 +42,8 @@ func (t *Trie[K, V]) UnmarshalJSON(data []byte) error {
 	}
 
 	var entries []struct {
-		Key   json.RawMessage `json:"key"`
-		Value json.RawMessage `json:"value"`
+		Key   json.RawMessage `json:"key"`   // Raw token sequence to decode.
+		Value json.RawMessage `json:"value"` // Raw stored value to decode.
 	}
 	if err := json.Unmarshal(data, &entries); err != nil {
 		return err
@@ -68,6 +68,7 @@ func (t *Trie[K, V]) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// marshalKey encodes tokens individually so []byte keys remain JSON arrays.
 func marshalKey[K comparable](key []K) (json.RawMessage, error) {
 	encoded := []byte{'['}
 	for i, token := range key {
@@ -84,6 +85,7 @@ func marshalKey[K comparable](key []K) (json.RawMessage, error) {
 	return encoded, nil
 }
 
+// unmarshalKey decodes a JSON array into a token sequence.
 func unmarshalKey[K comparable](data []byte) ([]K, error) {
 	var tokens []json.RawMessage
 	if err := json.Unmarshal(data, &tokens); err != nil {

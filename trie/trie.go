@@ -6,23 +6,28 @@ import (
 	"strings"
 )
 
+// mapChildThreshold is the fan-out at which compact child storage promotes to
+// a map.
 const mapChildThreshold = 8
 
+// node represents one compressed edge and the key/value subtree below it.
 type node[K comparable, V any] struct {
-	label    []K
-	value    V
-	terminal bool
-	subtree  int
+	label []K // Tokens on the incoming edge; empty only for the root.
 
-	first    *node[K, V]
-	more     []*node[K, V]
-	children map[K]*node[K, V]
+	value    V    // Value stored here when terminal is true.
+	terminal bool // Whether a key ends at this node.
+	subtree  int  // Number of terminal nodes in this node's subtree.
+
+	first    *node[K, V]       // First child in compact-storage mode.
+	more     []*node[K, V]     // Additional children in compact-storage mode.
+	children map[K]*node[K, V] // Children indexed by the first token of each edge.
 }
 
 // Trie stores values under sequences of comparable tokens.
 //
 // Trie is not safe for concurrent use. Keys are copied when inserted.
 type Trie[K comparable, V any] struct {
+	// root is the sentinel node whose label is always empty.
 	root node[K, V]
 }
 
@@ -63,6 +68,7 @@ func (t *Trie[K, V]) Clone(clone func(V) V) *Trie[K, V] {
 	return c
 }
 
+// cloneNode recursively copies a node and its descendants.
 func cloneNode[K comparable, V any](n *node[K, V], clone func(V) V) *node[K, V] {
 	c := &node[K, V]{
 		label:    append([]K(nil), n.label...),
@@ -98,6 +104,7 @@ func (t *Trie[K, V]) Put(key []K, value V) (previous V, replaced bool) {
 	return previous, replaced
 }
 
+// put inserts key below n, splitting compressed edges as needed.
 func put[K comparable, V any](n *node[K, V], key []K, value V) (V, bool) {
 	if len(key) == 0 {
 		if n.terminal {
@@ -191,6 +198,7 @@ func (t *Trie[K, V]) Delete(key []K) (V, bool) {
 	return deleteKey(&t.root, key)
 }
 
+// deleteKey removes an exact key below n and compacts the resulting path.
 func deleteKey[K comparable, V any](n *node[K, V], key []K) (V, bool) {
 	if len(key) == 0 {
 		if !n.terminal {
@@ -237,6 +245,7 @@ func (t *Trie[K, V]) DeletePrefix(prefix []K) int {
 	return deletePrefix(&t.root, prefix)
 }
 
+// deletePrefix removes the subtree matching prefix below n.
 func deletePrefix[K comparable, V any](n *node[K, V], prefix []K) int {
 	child := n.child(prefix[0])
 	if child == nil {
@@ -360,6 +369,7 @@ func (t *Trie[K, V]) WalkPrefix(prefix []K, yield func(key []K, value V) bool) {
 	walk(n, path, yield)
 }
 
+// walk yields terminal nodes depth-first, reusing path storage between visits.
 func walk[K comparable, V any](n *node[K, V], path []K, yield func([]K, V) bool) bool {
 	if n.terminal && !yield(path, n.value) {
 		return false
@@ -429,6 +439,7 @@ func (t *Trie[K, V]) String() string {
 	return builder.String()
 }
 
+// commonPrefix returns the number of leading tokens shared by a and b.
 func commonPrefix[K comparable](a, b []K) int {
 	n := min(len(a), len(b))
 	for i := 0; i < n; i++ {
@@ -439,6 +450,7 @@ func commonPrefix[K comparable](a, b []K) int {
 	return n
 }
 
+// child finds the edge whose first token matches token.
 func (n *node[K, V]) child(token K) *node[K, V] {
 	if n.children != nil {
 		return n.children[token]
@@ -454,6 +466,7 @@ func (n *node[K, V]) child(token K) *node[K, V] {
 	return nil
 }
 
+// childCount returns the number of outgoing edges.
 func (n *node[K, V]) childCount() int {
 	if n.children != nil {
 		return len(n.children)
@@ -464,6 +477,7 @@ func (n *node[K, V]) childCount() int {
 	return 1 + len(n.more)
 }
 
+// add appends a child and promotes storage when fan-out becomes wide.
 func (n *node[K, V]) add(child *node[K, V]) {
 	if n.children != nil {
 		n.children[child.label[0]] = child
@@ -489,6 +503,7 @@ func (n *node[K, V]) add(child *node[K, V]) {
 	}
 }
 
+// replace swaps an existing child while preserving its lookup token.
 func (n *node[K, V]) replace(old, replacement *node[K, V]) {
 	if n.children != nil {
 		n.children[old.label[0]] = replacement
@@ -507,6 +522,7 @@ func (n *node[K, V]) replace(old, replacement *node[K, V]) {
 	panic("trie: replacing a non-child node")
 }
 
+// remove detaches a child and clears any compact-slice slot it occupied.
 func (n *node[K, V]) remove(child *node[K, V]) {
 	if n.children != nil {
 		delete(n.children, child.label[0])
@@ -534,6 +550,7 @@ func (n *node[K, V]) remove(child *node[K, V]) {
 	panic("trie: removing a non-child node")
 }
 
+// compact removes empty children and merges non-terminal single-child nodes.
 func (n *node[K, V]) compact(child *node[K, V]) {
 	switch {
 	case child.subtree == 0:
@@ -545,6 +562,7 @@ func (n *node[K, V]) compact(child *node[K, V]) {
 	}
 }
 
+// onlyChild returns the sole child of n.
 func (n *node[K, V]) onlyChild() *node[K, V] {
 	if n.children != nil {
 		for _, child := range n.children {
