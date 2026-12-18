@@ -5,6 +5,18 @@
 // rune, or application-defined keys. The empty sequence is a valid key.
 // Put replaces an existing value, and Len counts keys rather than nodes.
 //
+// A byte-keyed dictionary can be created and queried as follows:
+//
+//	import (
+//		"fmt"
+//		"github.com/flxch/container/trie"
+//	)
+//
+//	words := trie.New[byte, string]()
+//	words.Put([]byte("car"), "vehicle")
+//	value, ok := words.Get([]byte("car"))
+//	fmt.Println(value, ok)
+//
 // Trie uses path-compressed edges. Each non-root node owns its edge label,
 // stores a terminal flag and value, and tracks the number of keys in its
 // subtree. Child references start with one inline slot, grow in a compact
