@@ -154,3 +154,24 @@ func BenchmarkHeap(b *testing.B) {
 		}
 	}
 }
+
+var benchmarkFIFOValue int
+var benchmarkFIFOOK bool
+
+func BenchmarkFIFOSteadyState(b *testing.B) {
+	const depth = 1024
+	q := queue.NewFIFO[int]()
+	for i := 0; i < depth; i++ {
+		q.Push(i)
+	}
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		benchmarkFIFOValue, benchmarkFIFOOK = q.Pop()
+		q.Push(benchmarkFIFOValue + depth)
+	}
+	if !benchmarkFIFOOK {
+		b.Fatal("FIFO unexpectedly empty")
+	}
+}
