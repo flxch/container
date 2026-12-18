@@ -1,93 +1,83 @@
-package container_test
+package treebench
 
 import (
 	"fmt"
 	"github.com/flxch/container/internal/benchdata"
-	"github.com/petar/GoLLRB/llrb"
+	"github.com/mikenye/gotrees/rbtree"
 	"testing"
 )
 
-// Benchmarks for some functions of the llrb package for comparing them with the
+// Benchmarks for some functions of the rbtree package for comparing them with the
 // corresponding functions of the tree package.
 
-// Elements of the llrb trees.
-type llrbElem struct {
-	key int
-}
-
-// Comparison operator for the elements by implementing the interface llrb.Item.
-func (e llrbElem) Less(item llrb.Item) bool {
-	f, ok := item.(llrbElem)
-	if !ok {
-		panic("no tree element")
-	}
-	return e.key < f.key
-}
-
 // Random tree with n elements.
-func llrbRandom(n int) *llrb.LLRB {
-	t := llrb.New()
+func rbtreeRandom(n int) *rbtree.Tree[int, struct{}] {
+	t := rbtree.New[int, struct{}](func(a, b int) bool { return a < b })
 	for _, value := range benchdata.Permutation(n, "ordered.keys") {
-		t.InsertNoReplace(llrbElem{value})
+		t.Insert(value, struct{}{})
 	}
 	return t
 }
 
-var llrbTree *llrb.LLRB
-var llrbBenchmarkItem llrb.Item
+var rbtreeTree *rbtree.Tree[int, struct{}]
+var rbtreeBenchmarkFound bool
 
-func BenchmarkLlrb_Lookup(b *testing.B) {
+func BenchmarkRbtree_Lookup(b *testing.B) {
 	for _, size := range sizes {
 		b.Run(fmt.Sprintf("%d", size), func(b *testing.B) {
-			llrbTree = llrbRandom(size)
+			rbtreeTree = rbtreeRandom(size)
 			values := benchdata.Permutation(size, "ordered.lookup-values")
 			b.ReportAllocs()
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {
-				llrbBenchmarkItem = llrbTree.Get(llrbElem{values[i%size]})
+				_, rbtreeBenchmarkFound = rbtreeTree.Search(values[i%size])
 			}
-			if item, ok := llrbBenchmarkItem.(llrbElem); !ok || item.key != values[(b.N-1)%size] {
+			if !rbtreeBenchmarkFound {
 				b.Fatal("lookup failed for an existing key")
 			}
 		})
 	}
 }
 
-func BenchmarkLlrb_Add(b *testing.B) {
+func BenchmarkRbtree_Add(b *testing.B) {
 	for _, size := range sizes {
 		b.Run(fmt.Sprintf("%d", size), func(b *testing.B) {
 			b.StopTimer()
 			b.ReportAllocs()
 			// Generate a random tree containing `size` values.
-			llrbTree = llrbRandom(size)
+			rbtreeTree = rbtreeRandom(size)
 			rng := benchdata.NewRand("ordered.add", size)
 			for i := 0; i < b.N; i++ {
 				var value int
 				// Find a value that is not in the tree.
 				for {
 					value = rng.Int()
-					if !llrbTree.Has(llrbElem{value}) {
+					if _, ok := rbtreeTree.Search(value); !ok {
 						break
 					}
 				}
 				b.StartTimer()
-				llrbTree.InsertNoReplace(llrbElem{value})
+				rbtreeTree.Insert(value, struct{}{})
 				b.StopTimer()
 				// Remove the value again, since we want to benchmark the
 				// insertion of a value into a tree of a fixed size.
-				llrbTree.Delete(llrbElem{value})
+				node, ok := rbtreeTree.Search(value)
+				if !ok || node == nil {
+					panic("wrong tree element")
+				}
+				rbtreeTree.Delete(node)
 			}
 		})
 	}
 }
 
-func BenchmarkLlrb_Remove(b *testing.B) {
+func BenchmarkRbtree_Remove(b *testing.B) {
 	for _, size := range sizes {
 		b.Run(fmt.Sprintf("%d", size), func(b *testing.B) {
 			b.StopTimer()
 			b.ReportAllocs()
 			// Generate a random tree containing `size` values.
-			llrbTree = llrbRandom(size)
+			rbtreeTree = rbtreeRandom(size)
 			rng := benchdata.NewRand("ordered.remove", size)
 			for i := 0; i < b.N; i++ {
 				// Insert the value first, since we want to benchmark the
@@ -95,13 +85,17 @@ func BenchmarkLlrb_Remove(b *testing.B) {
 				var value int
 				for {
 					value = rng.Int()
-					if !llrbTree.Has(llrbElem{value}) {
-						llrbTree.InsertNoReplace(llrbElem{value})
+					if _, ok := rbtreeTree.Search(value); !ok {
+						rbtreeTree.Insert(value, struct{}{})
 						break
 					}
 				}
 				b.StartTimer()
-				llrbTree.Delete(llrbElem{value})
+				if node, ok := rbtreeTree.Search(value); ok && node != nil {
+					rbtreeTree.Delete(node)
+				} else {
+					panic("wrong tree element")
+				}
 				b.StopTimer()
 			}
 		})

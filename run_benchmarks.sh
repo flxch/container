@@ -16,11 +16,13 @@ Configuration is available through environment variables:
   BENCHTIME=1s     Duration per benchmark sample (or e.g. 100x)
   CPU=1            Values passed to go test -cpu (e.g. 1 or 1,2,4)
   BENCH=.          Benchmark name regular expression
+  PACKAGES=./...   Space-separated go test package patterns
   BENCH_SEED=1     Seed used for deterministic benchmark fixtures
   RESULTS_DIR=...  Output directory (default: ./benchmark-results)
 
 Example:
   COUNT=10 BENCHTIME=2s CPU=1 ./run_benchmarks.sh workstation
+  PACKAGES=./internal/benchmarks/skiplist BENCH=BenchmarkFogfish ./run_benchmarks.sh
 EOF
 }
 
@@ -44,11 +46,17 @@ COUNT=${COUNT:-5}
 BENCHTIME=${BENCHTIME:-1s}
 CPU=${CPU:-1}
 BENCH=${BENCH:-.}
+PACKAGES=${PACKAGES:-./...}
 BENCH_SEED=${BENCH_SEED:-1}
 RESULTS_DIR=${RESULTS_DIR:-"$ROOT/benchmark-results"}
+read -r -a PACKAGE_ARGS <<<"$PACKAGES"
 
 if [[ -z $COUNT || -z $BENCHTIME || -z $CPU || -z $BENCH || -z $BENCH_SEED ]]; then
     printf 'COUNT, BENCHTIME, CPU, BENCH, and BENCH_SEED must not be empty.\n' >&2
+    exit 2
+fi
+if ((${#PACKAGE_ARGS[@]} == 0)); then
+    printf 'PACKAGES must contain at least one go test package pattern.\n' >&2
     exit 2
 fi
 if [[ ! $BENCH_SEED =~ ^([0-9]+|0[xX][0-9A-Fa-f]+)$ ]]; then
@@ -81,9 +89,11 @@ cd -- "$ROOT"
     printf 'Go environment:\n'
     go env GOOS GOARCH GOAMD64 CGO_ENABLED GOEXPERIMENT GOFLAGS GOTOOLCHAIN
     printf 'GOMAXPROCS: %s\n' "${GOMAXPROCS:-default}"
-    printf 'Benchmark settings: count=%s benchtime=%s cpu=%s regex=%s seed=%s\n' \
-        "$COUNT" "$BENCHTIME" "$CPU" "$BENCH" "$BENCH_SEED"
-    printf 'Command: go test -p 1 ./... -run %q -bench %q -benchmem -count %q -benchtime %q -cpu %q\n' \
+    printf 'Benchmark settings: count=%s benchtime=%s cpu=%s regex=%s packages=%s seed=%s\n' \
+        "$COUNT" "$BENCHTIME" "$CPU" "$BENCH" "$PACKAGES" "$BENCH_SEED"
+    printf 'Command: go test -p 1'
+    printf ' %q' "${PACKAGE_ARGS[@]}"
+    printf ' -run %q -bench %q -benchmem -count %q -benchtime %q -cpu %q\n' \
         '^$' "$BENCH" "$COUNT" "$BENCHTIME" "$CPU"
 } >"$RUN_DIR/metadata.txt"
 
@@ -102,7 +112,7 @@ record_status() {
 trap record_status EXIT
 
 export BENCH_SEED
-go test -p 1 ./... \
+go test -p 1 "${PACKAGE_ARGS[@]}" \
     -run '^$' \
     -bench "$BENCH" \
     -benchmem \

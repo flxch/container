@@ -6,9 +6,6 @@ import (
 	"testing"
 )
 
-// Continer sizes for the benchmarks.
-var sizes []int = []int{100, 1000, 10000}
-
 // Benchmarking various comparison functions.
 
 var compareFn func(int, int) int
